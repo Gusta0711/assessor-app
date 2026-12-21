@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assessor Pessoal</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0f1115);--card:light-dark(#fff,#191c22);--ink:light-dark(#14161a,#eef0f3);--mut:light-dark(#6b7280,#9aa1ad);--line:light-dark(#e6e8ec,#262a32);--ac:#2f6bff;--ok:#16a34a;--warn:#e8590c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:16px 16px 120px}
+h1{font-size:28px;line-height:1.1;margin:4px 0 2px}
+h2{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.big{font-size:44px;font-weight:700;line-height:1}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{font-size:13px;padding:4px 10px;border-radius:99px;background:light-dark(#eef2ff,#1e2533);color:var(--ac);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0;padding-top:0}
+.d{color:var(--mut);font-size:14px;white-space:nowrap}
+.hoje{color:var(--warn);font-weight:600}
+button,input,select{font:inherit;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;min-height:44px}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ac);border:1px solid var(--line);min-height:36px;padding:6px 10px;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.seg button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+form input[type=text]{grid-column:1/-1}
+#barra{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:none}
+#barra button{width:100%}
+.tip{font-size:15px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<h1 id="ola">Oi, Gu</h1>
+<p class="sub" id="data"></p>
+
+<div class="card">
+  <h2>Clima em São Paulo</h2>
+  <div class="row"><span class="big" id="tmax">--°</span><span class="d" id="tmin"></span></div>
+  <p id="dica" style="margin:10px 0 0">Carregando previsão…</p>
+</div>
+
+<div class="card">
+  <h2>Treino</h2>
+  <p style="margin:0 0 4px" id="ultimo"></p>
+  <p style="margin:0 0 12px">Hoje: <b id="hojeTreino"></b></p>
+  <ul id="exs"></ul>
+  <p class="d" style="margin:14px 0 6px">Treinei hoje:</p>
+  <div class="seg" id="seg"></div>
+</div>
+
+<div class="card">
+  <h2>Compras a caminho</h2>
+  <ul id="compras"></ul>
+  <form id="fc">
+    <input type="text" id="item" placeholder="O que vai chegar? Ex.: tênis" maxlength="60" required>
+    <input type="date" id="quando" required>
+    <button type="submit">Adicionar</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Contas do mês</h2>
+  <ul id="contas"></ul>
+</div>
+
+<div class="card">
+  <h2>Dica do dia</h2>
+  <p class="tip" id="tip" style="margin:0"></p>
+</div>
+
+<p class="d" id="sync"></p>
+
+<div id="barra"><button id="enviar">Salvar no Assessor</button></div>
+
+<script>
+{
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const TREINOS = ["perna","peito","costas"];
+const EX = {
+  perna:["Agachamento livre ou no Smith","Leg press","Cadeira extensora","Mesa flexora","Stiff","Afundo / passada","Panturrilha em pé","Cadeira abdutora"],
+  peito:["Supino reto com barra","Supino inclinado com halteres","Crucifixo ou peck deck","Crossover","Supino declinado","Paralelas (mergulho)","Flexão de braço"],
+  costas:["Puxada na frente (pulley)","Remada curvada com barra","Remada baixa no cabo","Remada unilateral com halter","Barra fixa","Pulldown com braço estendido","Encolhimento para trapézio"]};
+const DICAS = ["Bebe água antes do café. O corpo acorda meio seco.","Faz primeiro a tarefa que você mais quer adiar. O resto do dia fica leve.","Deixa a roupa da academia separada de manhã. Fica mais difícil desistir à noite.","Dez minutos de arrumação hoje evitam uma hora de bagunça no fim de semana.","Antes de comprar algo, espera um dia. Se ainda quiser amanhã, aí vale.","Manda uma mensagem pra alguém que você não fala faz tempo.","Proteína no almoço segura a fome até a hora do treino.","Celular longe da cama ajuda a dormir mais rápido.","Anota as contas pagas logo que pagar. Depois ninguém lembra.","Um dia ruim de treino ainda é melhor que um dia sem treino.","Respira fundo três vezes antes de responder algo que te irritou.","Pequeno progresso todo dia ganha de esforço enorme de vez em quando."];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const br = s => { const [y,m,d] = s.split("-"); return `${d}/${m}`; };
+const hoje = new Date(); hoje.setHours(0,0,0,0);
+const hojeIso = iso(hoje);
+const ordinal = Math.floor(Date.UTC(hoje.getFullYear(),hoje.getMonth(),hoje.getDate())/864e5) + 719163;
+
+// dados que o robô mandou no link
+let st = {u:null,c:[],g:""};
+try {
+  let h = location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/");
+  while (h.length % 4) h += "=";
+  if (h) st = Object.assign(st, JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h), c => c.charCodeAt(0)))));
+} catch(e) {}
+let acoes = [];
+
+const dias = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+$("data").textContent = `${dias[hoje.getDay()][0].toUpperCase()+dias[hoje.getDay()].slice(1)}, ${pad(hoje.getDate())}/${pad(hoje.getMonth()+1)}`;
+$("tip").textContent = DICAS[ordinal % DICAS.length];
+$("sync").textContent = st.g ? `Dados do Assessor de ${st.g}.` : "Abre o app pelo botão do Assessor no Telegram pra ver seus dados.";
+$("quando").value = hojeIso;
+
+// clima
+fetch("https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&timezone=America%2FSao_Paulo&forecast_days=1&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max")
+ .then(r => r.json()).then(j => {
+  const mx = Math.round(j.daily.temperature_2m_max[0]), mn = Math.round(j.daily.temperature_2m_min[0]), ch = j.daily.precipitation_probability_max[0] || 0;
+  $("tmax").textContent = mx + "°"; $("tmin").textContent = `mín. ${mn}° · chuva ${ch}%`;
+  let d = mx >= 30 ? "Muito calor. Roupa leve e leva água." : mx >= 25 ? "Dia de calor. Pode deixar a blusa em casa." : mx >= 22 ? "Dia agradável, nem frio nem calor." : mx >= 20 ? "Meio termo. Sai com uma blusa." : "Dia frio. Vai de blusa de frio.";
+  if (mx >= 22 && mn <= 19) d += " Cedo e à noite esfria.";
+  if (ch >= 60) d += " Leva guarda-chuva."; else if (ch >= 30) d += " Pode chover.";
+  $("dica").textContent = d;
+ }).catch(() => { $("dica").textContent = "Não consegui pegar a previsão agora."; });
+
+// treino
+function proximo() { const g = st.u?.grupo; return TREINOS.includes(g) ? TREINOS[(TREINOS.indexOf(g)+1)%3] : TREINOS[0]; }
+function treino() {
+  const g = proximo(), l = EX[g], i0 = ordinal % l.length;
+  $("ultimo").textContent = st.u ? `Último: ${st.u.grupo} (${br(st.u.data)})` : "Nenhum treino anotado ainda.";
+  $("hojeTreino").textContent = g;
+  $("exs").innerHTML = [0,1,2,3].map(i => `<li><span>${esc(l[(i0+i)%l.length])}</span><span class="d">3–4 séries</span></li>`).join("");
+  $("seg").innerHTML = TREINOS.map(t => `<button type="button" data-g="${t}" class="${st.u?.grupo===t && st.u?.data===hojeIso ? "on":""}">${t}</button>`).join("");
+}
+$("seg").addEventListener("click", e => {
+  const g = e.target.dataset?.g; if (!g) return;
+  st.u = {grupo:g, data:hojeIso};
+  acoes = acoes.filter(a => a.t !== "fiz"); acoes.push({t:"fiz", g, d:hojeIso});
+  treino(); mudou();
+});
+
+// compras
+function compras() {
+  const l = [...(st.c||[])].sort((a,b) => a.data.localeCompare(b.data));
+  $("compras").innerHTML = l.length ? l.map(c => {
+    const cls = c.data === hojeIso ? "hoje" : c.data < hojeIso ? "hoje" : "d";
+    const q = c.data === hojeIso ? "chega hoje" : c.data < hojeIso ? `atrasada (${br(c.data)})` : br(c.data);
+    return `<li><span>${esc(c.item)}<br><span class="${cls}" style="font-size:13px">${q}</span></span><button type="button" class="ghost" data-i="${esc(c.item)}">Chegou</button></li>`;
+  }).join("") : `<li class="d">Nada a caminho.</li>`;
+}
+$("compras").addEventListener("click", e => {
+  const i = e.target.dataset?.i; if (i === undefined) return;
+  st.c = st.c.filter(c => c.item !== i);
+  const ja = acoes.findIndex(a => a.t === "compra" && a.i === i);
+  if (ja >= 0) acoes.splice(ja,1); else acoes.push({t:"chegou", i});
+  compras(); mudou();
+});
+$("fc").addEventListener("submit", e => {
+  e.preventDefault();
+  const i = $("item").value.trim(), d = $("quando").value; if (!i || !d) return;
+  st.c = [...(st.c||[]), {item:i, data:d}]; acoes.push({t:"compra", i, d});
+  $("item").value = ""; compras(); mudou();
+});
+
+// contas
+function pascoa(a){const b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),mes=Math.floor((i+m-7*n+114)/31),dia=(i+m-7*n+114)%31+1;return new Date(a,mes-1,dia);}
+function quintoUtil(y,m){
+  const fx=[[1,1],[1,25],[4,21],[5,1],[7,9],[9,7],[10,12],[11,2],[11,15],[11,20],[12,25]].map(([mm,dd])=>`${y}-${pad(mm)}-${pad(dd)}`);
+  const sx=pascoa(y); sx.setDate(sx.getDate()-2); fx.push(iso(sx));
+  let d=new Date(y,m,1),n=0;
+  while(true){ if(d.getDay()%6 && !fx.includes(iso(d)) && ++n===5) return d; d.setDate(d.getDate()+1); }
+}
+function contas() {
+  const y = hoje.getFullYear(), m = hoje.getMonth();
+  let al = quintoUtil(y,m); if (al < hoje) al = quintoUtil(m===11?y+1:y, (m+1)%12);
+  const prox = (dia) => { let d = new Date(y,m,dia); if (d < hoje) d = new Date(y,m+1,dia); return d; };
+  const l = [
+    {n:"Aluguel", s:"5º dia útil", d:al},
+    {n:"Luz", s:"chega dia 18, pagar até 20", d:prox(20)},
+    {n:"Gás", s:"chega dia 20, pagar até 23", d:prox(23)}
+  ].sort((a,b) => a.d - b.d);
+  $("contas").innerHTML = l.map(c => {
+    const di = Math.round((c.d - hoje)/864e5);
+    const q = di === 0 ? `<span class="hoje">hoje</span>` : di === 1 ? `<span class="hoje">amanhã</span>` : `${pad(c.d.getDate())}/${pad(c.d.getMonth()+1)} · em ${di} dias`;
+    return `<li><span>${c.n}<br><span class="d" style="font-size:13px">${c.s}</span></span><span class="d">${q}</span></li>`;
+  }).join("");
+}
+
+function mudou() {
+  const n = acoes.length;
+  $("barra").style.display = n ? "block" : "none";
+  $("enviar").textContent = `Salvar no Assessor (${n})`;
+}
+$("enviar").addEventListener("click", () => {
+  if (!acoes.length) return;
+  try { tg.sendData(JSON.stringify({acoes})); }
+  catch(e) { $("enviar").textContent = "Abre pelo botão do Assessor no Telegram pra salvar"; }
+});
+
+treino(); compras(); contas(); mudou();
+}
+</script>
+</body>
+</html>
