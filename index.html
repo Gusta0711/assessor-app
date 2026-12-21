@@ -64,10 +64,11 @@ form button{background:var(--box);color:#06231a}
 </div>
 
 <div class="card">
-  <div class="hd"><div class="ic" style="background:#7c5cff26;color:#b9a8ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></div><div><h2>Treino de hoje: <span id="hojeTreino" style="color:#b9a8ff;text-transform:capitalize"></span></h2><small id="ultimo"></small></div></div>
+  <div class="hd"><div class="ic" style="background:#7c5cff26;color:#b9a8ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></div><div><small style="color:var(--mut);font-size:13px">Treino de hoje</small><div id="hojeTreino" style="font-size:30px;font-weight:700;line-height:1.1;color:#b9a8ff;text-transform:capitalize"></div></div></div>
   <ul id="exs"></ul>
-  <p class="d" style="margin:16px 0 8px">Treinei hoje:</p>
+  <p class="d" style="margin:16px 0 8px">Marcar o que eu treinei hoje:</p>
   <div class="seg" id="seg"></div>
+  <p class="d" id="ultimo" style="margin:12px 0 0;font-size:13px;white-space:normal"></p>
 </div>
 
 <div class="card">
@@ -160,7 +161,9 @@ fetch("https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&t
 function proximo() { const g = st.u?.grupo; return TREINOS.includes(g) ? TREINOS[(TREINOS.indexOf(g)+1)%3] : TREINOS[0]; }
 function treino() {
   const g = proximo(), l = EX[g];
-  $("ultimo").textContent = st.u ? `último: ${st.u.grupo} em ${br(st.u.data)}` : "nenhum treino anotado ainda";
+  let quando = "";
+  if (st.u) { const dd = Math.round((hoje - new Date(st.u.data + "T00:00")) / 864e5); quando = dd === 0 ? "hoje" : dd === 1 ? "ontem" : `em ${br(st.u.data)}`; }
+  $("ultimo").textContent = st.u ? `Último treino: ${st.u.grupo}, ${quando}` : "Nenhum treino anotado ainda";
   $("hojeTreino").textContent = g;
   $("exs").innerHTML = l.map(x => `<li><span>${esc(x)}</span><span class="tag">3–4 séries</span></li>`).join("");
   $("seg").innerHTML = TREINOS.map(t => `<button type="button" data-g="${t}" class="${st.u?.grupo===t && st.u?.data===hojeIso ? "on":""}">${t}</button>`).join("");
