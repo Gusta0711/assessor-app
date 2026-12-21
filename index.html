@@ -127,15 +127,36 @@ $("sync").textContent = st.g ? `Dados do Assessor de ${st.g}.` : "Abre o app pel
 $("quando").value = hojeIso;
 
 // clima
-fetch("https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&timezone=America%2FSao_Paulo&forecast_days=1&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max")
+fetch("https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&timezone=America%2FSao_Paulo&forecast_days=1&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,precipitation")
  .then(r => r.json()).then(j => {
-  const mx = Math.round(j.daily.temperature_2m_max[0]), mn = Math.round(j.daily.temperature_2m_min[0]), ch = j.daily.precipitation_probability_max[0] || 0;
-  $("tmax").textContent = mx + "°"; $("tmin").textContent = `mín. ${mn}°`; $("chuva").textContent = `chuva ${ch}%`;
-  $("wico").innerHTML = ch >= 50 ? ICO.chuva : mx >= 25 ? ICO.sol : ICO.nuvem;
-  let d = mx >= 30 ? "Muito calor. Roupa leve e leva água." : mx >= 25 ? "Dia de calor. Pode deixar a blusa em casa." : mx >= 22 ? "Dia agradável, nem frio nem calor." : mx >= 20 ? "Meio termo. Sai com uma blusa." : "Dia frio. Vai de blusa de frio.";
-  if (mx >= 22 && mn <= 19) d += " Cedo e à noite esfria.";
-  if (ch >= 60) d += " Leva guarda-chuva."; else if (ch >= 30) d += " Pode chover.";
-  $("dica").textContent = d;
+  const mx = Math.round(j.daily.temperature_2m_max[0]), mn = Math.round(j.daily.temperature_2m_min[0]);
+  const hr = j.hourly, cedo = Math.round(hr.temperature_2m[8]);
+  const horas = hr.time.map((t,i) => [+t.slice(11,13), hr.precipitation_probability[i]||0, hr.precipitation[i]||0]).filter(([h]) => h >= 6 && h <= 22);
+  const jan = [];
+  for (const [h,p,mm] of horas) if (p >= 50 || mm >= 0.5) {
+    const u = jan[jan.length-1];
+    if (u && u[1] === h) { u[1] = h+1; u[2] = Math.max(u[2],p); } else jan.push([h,h+1,p]);
+  }
+  const chMax = Math.max(0, ...horas.map(x => x[1]));
+  $("tmax").textContent = mx + "°"; $("tmin").textContent = `mín. ${mn}°`; $("chuva").textContent = `chuva ${chMax}%`;
+  $("wico").innerHTML = jan.length ? ICO.chuva : mx >= 25 ? ICO.sol : ICO.nuvem;
+  let t = mx >= 30 ? `Dia de muito calor, chega a ${mx}°. Roupa leve e bebe bastante água.`
+        : mx >= 25 ? `Dia quente, máxima de ${mx}°. Pode deixar a blusa em casa.`
+        : mx >= 22 ? `Dia agradável, máxima de ${mx}°.`
+        : mx >= 20 ? `Tempo ameno, máxima de ${mx}°. Sai com uma blusa.`
+        : `Dia frio, máxima de só ${mx}°. Vai bem agasalhado, que na moto o vento gela mais.`;
+  if (mx >= 22 && cedo <= 19) t += ` Mas cedinho tá ${cedo}°: vai de jaqueta na moto e tira depois.`;
+  const ov = (x,y) => jan.some(([a,b]) => a < y && b > x);
+  if (jan.length) {
+    t += " Vai chover " + jan.map(([a,b,p]) => b-a > 1 ? `entre ${a}h e ${b}h (${p}%)` : `lá pelas ${a}h (${p}%)`).join(" e ") + ". Leva a capa de chuva na moto.";
+    if (ov(7,9)) t += " A chuva pega a ida pro trabalho, então já sai com a capa vestida.";
+    if (ov(17,18)) t += " Na hora de buscar a Isabelle, umas 17h30, deve estar chovendo. Vai com calma.";
+    else if (ov(18,20)) t += " Pode pegar chuva na volta da academia.";
+  } else {
+    const pico = horas.reduce((m,x) => x[1] > m[1] ? x : m, [0,0,0]);
+    t += pico[1] >= 30 ? ` Chance pequena de chuva (${pico[1]}%) lá pelas ${pico[0]}h. Deixa a capa no baú por garantia.` : " Sem chuva prevista, pista seca pra moto.";
+  }
+  $("dica").textContent = t;
  }).catch(() => { $("dica").textContent = "Não consegui pegar a previsão agora."; });
 
 // treino
